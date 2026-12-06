@@ -1,1 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Netrunner for Magic Players</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121922; --panel2:#18222e; --line:#243243;
+    --text:#e6edf3; --muted:#8b9bb0; --corp:#3fb6ff; --corp-dim:#123a55;
+    --runner:#ff6b4a; --runner-dim:#4a1d14; --mtg:#e8c35a; --good:#4ade80; --bad:#f87171;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:5;background:rgba(11,15,20,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px calc(10px) ;padding-top:calc(10px + env(safe-area-inset-top))}
+  header h1{margin:0;font-size:17px;letter-spacing:.3px}
+  header h1 span{color:var(--muted);font-weight:400;font-size:13px;display:block}
+  main{max-width:680px;margin:0 auto;padding:14px}
+  section.tab{display:none} section.tab.active{display:block}
+  h2{font-size:20px;margin:6px 0 10px}
+  h3{font-size:15px;margin:16px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  p{margin:6px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+  .mtg{border-left:3px solid var(--mtg);background:rgba(232,195,90,.07);padding:8px 10px;border-radius:0 8px 8px 0;margin:8px 0;font-size:14.5px}
+  .mtg b:first-child{color:var(--mtg)}
+  .muted{color:var(--muted);font-size:14px}
+  .corp-c{color:var(--corp)} .runner-c{color:var(--runner)}
+  ul{padding-left:20px;margin:6px 0} li{margin:4px 0}
+  button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:11px 14px;cursor:pointer;min-height:44px}
+  button:active{transform:scale(.98)}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn-row button{flex:1 1 140px}
+  .primary.corp{background:var(--corp-dim);border-color:var(--corp)}
+  .primary.runner{background:var(--runner-dim);border-color:var(--runner)}
+  .good{border-color:var(--good)!important;background:rgba(74,222,128,.12)!important}
+  .bad{border-color:var(--bad)!important;background:rgba(248,113,113,.12)!important}
 
+  /* bottom nav */
+  nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#0e141b;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav.bottom button{flex:1;border:0;border-radius:0;background:none;padding:8px 2px 10px;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:62px}
+  nav.bottom button .ic{font-size:20px;line-height:1.1}
+  nav.bottom button.active{color:var(--text)}
+  nav.bottom button.active[data-tab=corp]{color:var(--corp)}
+  nav.bottom button.active[data-tab=runner]{color:var(--runner)}
+
+  /* phase stepper */
+  .phases{display:flex;gap:6px;margin:8px 0 4px}
+  .phases button{flex:1;padding:8px 4px;font-size:13px;line-height:1.2;min-height:52px}
+  .phases button.on.corp{border-color:var(--corp);background:var(--corp-dim)}
+  .phases button.on.runner{border-color:var(--runner);background:var(--runner-dim)}
+  .phases button small{display:block;color:var(--muted);font-size:11px}
+
+  /* tracker */
+  .tracker{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .pips{display:flex;gap:8px}
+  .pip{width:40px;height:40px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-weight:700;font-size:15px;padding:0;min-height:0}
+  .pip.used{opacity:.25;text-decoration:line-through}
+  .corp .pip{color:var(--corp)} .runner .pip{color:var(--runner)}
+  .counter{display:flex;align-items:center;gap:6px}
+  .counter button{width:40px;height:40px;padding:0;min-height:0;border-radius:10px;font-size:20px}
+  .counter .val{min-width:44px;text-align:center;font:700 22px var(--mono)}
+  .counter .lbl{font-size:12px;color:var(--muted);display:block;text-align:center}
+
+  /* action list */
+  .action{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel2);overflow:hidden}
+  .action > .head{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer}
+  .action .cost{font:600 12.5px var(--mono);white-space:nowrap;padding:3px 7px;border-radius:7px;background:#0b1118;border:1px solid var(--line)}
+  .action .name{flex:1;font-weight:600}
+  .action .chev{color:var(--muted);transition:transform .2s}
+  .action.open .chev{transform:rotate(90deg)}
+  .action .body{display:none;padding:0 12px 12px}
+  .action.open .body{display:block}
+  .action .do{margin-top:8px;width:100%}
+
+  /* run flow */
+  .lane{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:10px 0}
+  .lane .node{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--muted);display:flex;justify-content:space-between}
+  .lane .node.ice{border-style:solid}
+  .lane .node.here{border-color:var(--runner);color:var(--text);background:var(--runner-dim);font-weight:600}
+  .lane .node.passed{opacity:.4}
+  .lane .node.server{border-style:solid;border-color:var(--corp);color:var(--corp)}
+  .lane .node.server.here{background:var(--corp-dim);color:var(--text)}
+  .lane .arrow{text-align:center;color:var(--muted);font-size:12px;line-height:1}
+  .stepname{font:700 12px var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--runner)}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1 1 70px;padding:8px 6px;font-size:14px}
+  .seg button.on{border-color:var(--runner);background:var(--runner-dim)}
+
+  /* glossary */
+  input[type=search]{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .chips button{padding:6px 11px;min-height:34px;font-size:13px;border-radius:999px}
+  .chips button.on{border-color:var(--mtg);color:var(--mtg)}
+  .term .head .name small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+  .tag{font:600 10.5px var(--mono);padding:2px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.5px}
+  .tag.corp{background:var(--corp-dim);color:var(--corp)} .tag.runner{background:var(--runner-dim);color:var(--runner)} .tag.both{background:#2a2f38;color:#c9d1d9}
+
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12.5px}
+  .score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .score .card{text-align:center;margin:0}
+  .score .big{font:800 40px var(--mono)}
+  .bar{height:8px;border-radius:4px;background:#0b1118;overflow:hidden;margin:6px 0}
+  .bar i{display:block;height:100%}
+  .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f2a37;border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px;background:#0b1118}
+</style>
+</head>
+<body>
+<header>
+  <h1>Android: Netrunner <span>a field guide for Magic players</span></h1>
+</header>
+
+<main>
+  <!-- ============ SETUP / OVERVIEW ============ -->
+  <section class="tab active" id="tab-setup">
+    <h2>The 30-second pitch</h2>
+    <div class="card">
+      <p>Netrunner is <b>asymmetric</b>: the two players run different decks, take different actions, and win in different ways.</p>
+      <p><b class="corp-c">The Corp</b> is a megacorporation. It sets cards face-down in "servers" and pushes its secret <b>agendas</b> to completion.</p>
+      <p><b class="runner-c">The Runner</b> is a hacker who attacks those servers ("runs") to <b>steal</b> agendas before the Corp can score them.</p>
+      <div class="mtg"><b>MTG brain:</b> Picture the Corp playing a deck full of Morphs, where some of the face-down cards are win conditions and some are traps. The Runner is an aggro deck attacking several "players" (servers) and has to guess which one is worth hitting.</div>
+    </div>
+
+    <h3>How to win</h3>
+    <div class="card">
+      <table>
+        <tr><th></th><th class="corp-c">Corp wins if…</th><th class="runner-c">Runner wins if…</th></tr>
+        <tr><td>Main</td><td>Scores <b>7 agenda points</b></td><td>Steals <b>7 agenda points</b></td></tr>
+        <tr><td>Alt</td><td>Runner is <b>flatlined</b>, i.e. takes more damage than the cards in their hand</td><td>Corp has to draw from an <b>empty R&amp;D</b> (decks out)</td></tr>
+      </table>
+      <div class="mtg"><b>MTG brain:</b> Agenda points work like poison counters that go up to 7. For the Runner, <b>your hand is your life total</b>. Damage makes you discard at random, and if you have to discard a card you don't have, you lose.</div>
+    </div>
+
+    <h3>Scoreboard</h3>
+    <div class="score">
+      <div class="card corp"><div class="corp-c">Corp</div><div class="big" id="sc-corp">0</div><div class="bar"><i id="bar-corp" style="background:var(--corp);width:0"></i></div>
+        <div class="counter" style="justify-content:center"><button data-score="corp" data-d="-1">−</button><button data-score="corp" data-d="1">+</button></div></div>
+      <div class="card runner"><div class="runner-c">Runner</div><div class="big" id="sc-runner">0</div><div class="bar"><i id="bar-runner" style="background:var(--runner);width:0"></i></div>
+        <div class="counter" style="justify-content:center"><button data-score="runner" data-d="-1">−</button><button data-score="runner" data-d="1">+</button></div></div>
+    </div>
+
+    <h3>Game setup</h3>
+    <div class="card">
+      <ol style="padding-left:20px;margin:0">
+        <li>Each player puts their <b>Identity</b> card face-up in front of them.</li>
+        <li>Shuffle decks. The Corp's deck is called <b>R&amp;D</b> and the Runner's is called the <b>Stack</b>.</li>
+        <li>Each player takes <b>5 credits</b> and draws <b>5 cards</b>.</li>
+        <li><b>Mulligan:</b> each player may mulligan once by shuffling the whole hand back and drawing 5 new cards. There's no penalty, but you have to keep the second hand.</li>
+        <li><b class="corp-c">The Corp takes the first turn.</b> Turns alternate from there.</li>
+      </ol>
+      <div class="mtg"><b>MTG brain:</b> The Identity is like a Commander that stays in play the whole game. Its <b>faction</b> works like your colors, and <b>influence</b> is your budget for splashing off-faction cards.</div>
+    </div>
+
+    <h3>Zones: same ideas, new names</h3>
+    <div class="card">
+      <table>
+        <tr><th>MTG</th><th class="corp-c">Corp</th><th class="runner-c">Runner</th></tr>
+        <tr><td>Hand</td><td><b>HQ</b></td><td><b>Grip</b></td></tr>
+        <tr><td>Library</td><td><b>R&amp;D</b></td><td><b>Stack</b></td></tr>
+        <tr><td>Graveyard</td><td><b>Archives</b></td><td><b>Heap</b></td></tr>
+        <tr><td>Battlefield</td><td>Servers</td><td><b>Rig</b></td></tr>
+        <tr><td>Mana</td><td colspan="2">Credits (they stay in your pool between turns)</td></tr>
+      </table>
+      <p class="muted" style="margin-top:8px">The catch: HQ, R&amp;D and Archives are <b>servers too</b>, so the Runner can attack the Corp's hand, deck and discard pile directly.</p>
+    </div>
+
+    <h3>First-game tips</h3>
+    <div class="card">
+      <p class="corp-c"><b>Corp</b></p>
+      <ul>
+        <li>Build a remote server, put ice in front of it, then install a card in it face-down and advance it. The Runner can't tell whether it's an agenda or a trap.</li>
+        <li>Don't forget your central servers. A Runner who gets into HQ and R&amp;D for free will steal agendas from them.</li>
+        <li>Rezzing ice costs money, and you only pay when the Runner reaches it. That's a big part of your bluff.</li>
+      </ul>
+      <p class="runner-c"><b>Runner</b></p>
+      <ul>
+        <li>Run early, while the Corp is poor and its ice is cheap or unrezzed.</li>
+        <li>Get one icebreaker of each type (Fracter, Decoder, Killer), or an AI breaker that hits everything.</li>
+        <li>Keep cards in your grip. Your hand is your life total.</li>
+      </ul>
+    </div>
+
+    <h3>Phone settings</h3>
+    <div class="card">
+      <div class="btn-row" style="margin-top:0">
+        <button id="wake">☀️ Keep screen awake</button>
+        <button id="resetAll">↺ Reset everything</button>
+      </div>
+      <p class="muted" id="wakeMsg"></p>
+    </div>
+  </section>
+
+  <!-- ============ CORP TURN ============ -->
+  <section class="tab corp" id="tab-corp"></section>
+
+  <!-- ============ RUNNER TURN ============ -->
+  <section class="tab runner" id="tab-runner"></section>
+
+  <!-- ============ RUN ============ -->
+  <section class="tab" id="tab-run">
+    <h2 class="runner-c">Making a run</h2>
+    <div class="mtg"><b>MTG brain:</b> A run is like attacking with a single creature. Before it reaches the "player" (the server), it has to get past each "blocker" (ice) in order, outermost to innermost. If it gets through, it doesn't deal damage; it <b>accesses</b> cards, which means looking at them and stealing or trashing them.</div>
+    <div class="card" id="runCard"></div>
+  </section>
+
+  <!-- ============ GLOSSARY ============ -->
+  <section class="tab" id="tab-terms">
+    <h2>Translation dictionary</h2>
+    <input type="search" id="q" placeholder="Search: rez, ice, tag, trace…" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <div id="glossary"></div>
+  </section>
+</main>
+
+<nav class="bottom">
+  <button data-tab="setup" class="active"><span class="ic">🃏</span>Basics</button>
+  <button data-tab="corp"><span class="ic">🏢</span>Corp turn</button>
+  <button data-tab="runner"><span class="ic">🕶️</span>Runner turn</button>
+  <button data-tab="run"><span class="ic">⚡</span>Run</button>
+  <button data-tab="terms"><span class="ic">📖</span>Terms</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- state ---------------- */
+const DEFAULT = {
+  tab:'setup',
+  corp:{used:0, credits:5, phase:0},
+  runner:{used:0, credits:5, phase:0, tags:0},
+  score:{corp:0, runner:0}
+};
+let S;
+try { S = JSON.parse(localStorage.getItem('nr-mtg')) || null; } catch(e){ S=null; }
+if(!S) S = JSON.parse(JSON.stringify(DEFAULT));
+function save(){ try{ localStorage.setItem('nr-mtg', JSON.stringify(S)); }catch(e){} }
+
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* ---------------- turn data ---------------- */
+const TURNS = {
+  corp:{
+    label:'Corp turn', clicks:3, cls:'corp',
+    intro:'You get <b>3 clicks</b> (actions) per turn. Almost everything costs a click, including drawing and gaining credits.',
+    phases:[
+      {short:'Draw', sub:'mandatory', title:'1 · Draw phase',
+       html:`<ul>
+         <li>You get your <b>3 clicks</b> for the turn.</li>
+         <li>Recurring credits (<span style="font-family:var(--mono)">⟳</span>) refill, and you can rez cards or use paid abilities.</li>
+         <li>"When your turn begins" abilities trigger.</li>
+         <li><b>Draw 1 card. This is mandatory.</b> If R&amp;D is empty, you lose.</li>
+       </ul>`,
+       mtg:'This is your untap, upkeep and draw step. The difference: decking yourself loses the game immediately, not on a later draw.'},
+      {short:'Action', sub:'3 clicks', title:'2 · Action phase',
+       html:`<p>Spend your 3 clicks on the actions below, one at a time, in any order and with repeats allowed. Between actions, both players get a window to rez cards and use paid abilities.</p>
+       <p class="muted">Tap an action to see the details. <b>Do it</b> spends the clicks and credits on the tracker above.</p>`,
+       mtg:'This is a main phase with exactly 3 sorcery-speed actions. Gaining mana and drawing cards use up actions too.'},
+      {short:'Discard', sub:'to 5', title:'3 · Discard phase',
+       html:`<ul>
+         <li>Discard down to your <b>maximum hand size of 5</b>. Discarded cards go face-down into Archives.</li>
+         <li>Last window to rez cards and use paid abilities.</li>
+         <li>"End of turn" abilities trigger. Then it's the Runner's turn.</li>
+       </ul>
+       <p class="muted">Cards you discard from HQ go into Archives <b>face-down</b>. If the Runner breaks into Archives, they get to see them all.</p>`,
+       mtg:'This is the cleanup step, with a max hand size of 5 instead of 7.'}
+    ],
+    actions:[
+      {name:'Gain 1 credit', c:1, cr:+1, how:'Take 1 credit from the bank.', mtg:'Tapping a land for mana, except it costs one of your actions.'},
+      {name:'Draw 1 card', c:1, how:'Draw the top card of R&D.', mtg:'Drawing a card, but it costs an action.'},
+      {name:'Install a card', c:1, how:`Place an agenda, asset, upgrade or ice <b>face-down</b> (unrezzed). You pay nothing to install agendas, assets or upgrades.
+        <ul><li><b>Ice</b> goes in front of a server, on the outside. Installing it costs <b>1 credit for each ice already protecting that server</b> (the "install tax").</li>
+        <li>To make a <b>new remote server</b>, install an agenda, asset or upgrade on its own. Each remote can hold <b>one</b> agenda or asset, plus any number of upgrades.</li>
+        <li>Before installing, you may trash any of your own cards in that server.</li></ul>
+        <p class="muted">Enter the install-tax credits on the tracker yourself.</p>`,
+       mtg:'Like casting a Morph face-down. The Runner sees a card back and has to guess what it is.'},
+      {name:'Play an operation', c:1, how:'Pay its cost, resolve it, put it in Archives (face-up). Enter the cost on the tracker.', mtg:'Casting a sorcery.'},
+      {name:'Advance a card', c:1, cr:-1, how:'Put 1 advancement counter on an installed agenda (or another card that says it can be advanced). Installed cards can be advanced while still face-down.<br><br><b>Scoring:</b> once an agenda has advancement counters equal to or above its requirement, you may score it at any point in your turn when you have priority, outside a run. Scoring is free and doesn\'t cost a click.',
+       mtg:'Adding lore counters to a Saga. When it hits the number on the card, you score it: it goes to your score area with its points and its "when scored" effect.'},
+      {name:'Trash a resource (Runner tagged)', c:1, cr:-2, how:'You can only take this action <b>while the Runner has at least 1 tag</b>. Trash one of the Runner\'s installed resources.', mtg:'Normally the Runner\'s resources have hexproof. A tag turns that off, and this action is your 2-mana sorcery-speed removal spell.'},
+      {name:'Purge virus counters', c:3, how:'Spend <b>all 3 clicks</b> to remove every virus counter from every card.', mtg:'A board wipe for counters only, and it uses your whole turn.'},
+      {name:'Click ability on a card', c:1, how:'Some rezzed cards have abilities that cost <span style="font-family:var(--mono)">[click]</span>. Use them as an action.', mtg:'An activated ability with a tap-style cost, paid with an action.'}
+    ]
+  },
+  runner:{
+    label:'Runner turn', clicks:4, cls:'runner',
+    intro:'You get <b>4 clicks</b>, one more than the Corp, but <b>no free draw</b>. Every card you draw costs a click.',
+    phases:[
+      {short:'Start', sub:'no draw!', title:'1 · Start of turn',
+       html:`<ul>
+         <li>You get your <b>4 clicks</b> for the turn.</li>
+         <li>Recurring credits refill, and you can use paid abilities.</li>
+         <li>"When your turn begins" abilities trigger.</li>
+         <li><b>You don't draw a card.</b> New players forget this all the time.</li>
+       </ul>`,
+       mtg:'Untap and upkeep, with no draw step. You have to pay an action for every card you draw.'},
+      {name:'', short:'Action', sub:'4 clicks', title:'2 · Action phase',
+       html:`<p>Spend your 4 clicks on the actions below. <b>Running</b> is how you win. Everything else sets up for it.</p>
+       <p class="muted">Tap an action to see the details. <b>Make a run</b> also opens the Run guide.</p>`,
+       mtg:'A main phase with 4 actions, and you can attack up to four times (each run is one attack).'},
+      {short:'Discard', sub:'to 5', title:'3 · Discard phase',
+       html:`<ul>
+         <li>Discard down to your <b>maximum hand size of 5</b>. Core damage lowers it.</li>
+         <li>If your maximum hand size is <b>below 0</b>, you're flatlined and lose.</li>
+         <li>"End of turn" abilities trigger. Then it's the Corp's turn.</li>
+       </ul>`,
+       mtg:'The cleanup step. Keep a full hand going into the Corp\'s turn, because it\'s your life total and the Corp may try to burn you out.'}
+    ],
+    actions:[
+      {name:'Gain 1 credit', c:1, cr:+1, how:'Take 1 credit from the bank.', mtg:'Tapping a land for mana, except it costs one of your actions.'},
+      {name:'Draw 1 card', c:1, how:'Draw the top card of your Stack. (If the Stack is empty, you just can\'t draw. You don\'t lose.)', mtg:'Drawing a card, and it costs an action.'},
+      {name:'Install a card', c:1, how:`Pay its cost and put a <b>program, hardware or resource</b> face-up into your rig.
+        <ul><li><b>Programs</b> use up <b>memory units (MU)</b>. You have <b>4 MU</b>, and you can trash programs to free up space.</li>
+        <li><b>Icebreakers</b> are programs. You need them to get through rezzed ice.</li></ul>`,
+       mtg:'Casting a permanent face-up. Programs work like creatures with a hard cap on how many you can have (MU), hardware is like artifacts and equipment, and resources are like enchantments.'},
+      {name:'Play an event', c:1, how:'Pay its cost, resolve it, put it in your Heap.', mtg:'Casting a sorcery. Many events start a run for you as part of the effect.'},
+      {name:'Remove 1 tag', c:1, cr:-2, tag:-1, how:'Pay 2 credits to remove one tag.', mtg:'Paying to get rid of a curse that keeps your enchantments (resources) exposed to removal.'},
+      {name:'Make a run', c:1, run:true, how:'Pick a server and attack it. Opens the step-by-step Run guide.', mtg:'Declaring an attack against one of the Corp\'s "players" (servers).'},
+      {name:'Click ability on a card', c:1, how:'Use an ability on one of your installed cards that costs <span style="font-family:var(--mono)">[click]</span>.', mtg:'An activated ability paid with an action.'}
+    ]
+  }
+};
+
+/* ---------------- render turn tab ---------------- */
+function renderTurn(side){
+  const T = TURNS[side], st = S[side], el = $('#tab-'+side);
+  const pips = Array.from({length:T.clicks},(_,i)=>`<button class="pip ${i<st.used?'used':''}" data-pip="${i}" aria-label="click ${i+1}">${i+1}</button>`).join('');
+  const ph = T.phases[st.phase];
+  el.innerHTML = `
+    <h2 class="${T.cls}-c">${T.label}</h2>
+    <p class="muted">${T.intro}</p>
+    <div class="card ${side}">
+      <div class="tracker">
+        <div><div class="muted" style="font-size:12px;margin-bottom:4px">CLICKS · tap to spend</div><div class="pips">${pips}</div></div>
+        <div class="counter"><button data-cr="-1">−</button><div><span class="val">${st.credits}</span><span class="lbl">credits</span></div><button data-cr="1">+</button></div>
+        ${side==='runner'?`<div class="counter"><button data-tg="-1">−</button><div><span class="val">${st.tags}</span><span class="lbl">tags</span></div><button data-tg="1">+</button></div>`:''}
+      </div>
+      <div class="btn-row"><button class="primary ${side}" data-newturn>↻ Start new turn</button></div>
+    </div>
+    <div class="phases">${T.phases.map((p,i)=>`<button class="${side} ${i===st.phase?'on':''}" data-ph="${i}">${p.short}<small>${p.sub}</small></button>`).join('')}</div>
+    <div class="card">
+      <h2 style="font-size:18px;margin-top:0">${ph.title}</h2>
+      ${ph.html}
+      <div class="mtg"><b>MTG brain:</b> ${ph.mtg}</div>
+      ${st.phase===1 ? '<div id="acts"></div>' : ''}
+      <div class="btn-row">
+        ${st.phase>0?`<button data-ph="${st.phase-1}">← Back</button>`:''}
+        ${st.phase<T.phases.length-1?`<button class="primary ${side}" data-ph="${st.phase+1}">Next: ${T.phases[st.phase+1].short} →</button>`
+          :`<button class="primary ${side==='corp'?'runner':'corp'}" data-goto="${side==='corp'?'runner':'corp'}">End turn → ${side==='corp'?'Runner':'Corp'} turn</button>`}
+      </div>
+    </div>`;
+  if(st.phase===1){
+    $('#acts',el).innerHTML = T.actions.map((a,i)=>`
+      <div class="action" data-a="${i}">
+        <div class="head"><span class="cost">${'◉'.repeat(a.c)}${a.cr<0?' +'+(-a.cr)+'¢':''}</span><span class="name">${a.name}</span><span class="chev">›</span></div>
+        <div class="body"><div>${a.how}</div><div class="mtg"><b>MTG brain:</b> ${a.mtg}</div>
+          <button class="do primary ${side}" data-do="${i}">${a.run?'⚡ Spend click &amp; open Run guide':'Do it ('+a.c+' click'+(a.c>1?'s':'')+(a.cr? (a.cr>0?', +':', −')+Math.abs(a.cr)+'¢':'')+')'}</button></div>
+      </div>`).join('');
+  }
+}
+
+function bindTurn(side){
+  const el = $('#tab-'+side), T = TURNS[side];
+  el.addEventListener('click', e=>{
+    const st = S[side]; const b = e.target.closest('button, .head');
+    if(!b) return;
+    if(b.classList.contains('head')){ b.parentElement.classList.toggle('open'); return; }
+    if(b.dataset.pip!==undefined){ const i=+b.dataset.pip; st.used = (i<st.used)? i : i+1; }
+    else if(b.dataset.cr){ st.credits = Math.max(0, st.credits + +b.dataset.cr); }
+    else if(b.dataset.tg){ st.tags = Math.max(0, st.tags + +b.dataset.tg); }
+    else if(b.hasAttribute('data-newturn')){ st.used=0; st.phase=0; toast(`New ${side} turn: ${T.clicks} clicks`); }
+    else if(b.dataset.ph!==undefined){ st.phase=+b.dataset.ph; }
+    else if(b.dataset.goto){ const o=b.dataset.goto; S[o].used=0; S[o].phase=0; save(); showTab(o); renderTurn(o); toast(`${o==='corp'?'Corp':'Runner'} turn begins`); return; }
+    else if(b.dataset.do!==undefined){
+      const a = T.actions[+b.dataset.do];
+      if(st.used + a.c > T.clicks){ toast('Not enough clicks left'); return; }
+      if(a.cr<0 && st.credits < -a.cr){ toast('Not enough credits'); return; }
+      if(side==='corp' && a.name.startsWith('Trash a resource') && S.runner.tags<1){ toast('Runner has no tags (track them on the Runner turn tab)'); }
+      if(a.tag && st.tags<1){ toast('You have no tags'); return; }
+      st.used += a.c; st.credits += (a.cr||0); if(a.tag) st.tags += a.tag;
+      save();
+      if(a.run){ R = {step:'setup', server:R.server, ice:R.ice, pos:0}; renderRun(); showTab('run'); return; }
+      toast(`${a.name}: ${T.clicks-st.used} click${T.clicks-st.used===1?'':'s'} left`);
+      const open = $$('.action.open',el).map(x=>x.dataset.a);
+      save(); renderTurn(side);
+      open.forEach(i=>{ const x=$(`.action[data-a="${i}"]`,el); if(x) x.classList.add('open'); });
+      if(st.used>=T.clicks){ toast('Out of clicks. On to the discard phase.'); }
+      return;
+    }
+    else return;
+    save();
+    const open = $$('.action.open',el).map(x=>x.dataset.a);
+    renderTurn(side);
+    open.forEach(i=>{ const x=$(`.action[data-a="${i}"]`,el); if(x) x.classList.add('open'); });
+    if(b.dataset.ph!==undefined) window.scrollTo({top:0,behavior:'smooth'});
+  });
+}
+
+/* ---------------- run flow ---------------- */
+const SERVERS = {
+  HQ:{name:'HQ', what:'the Corp\'s hand', access:'Access <b>1 random card</b> from the Corp\'s hand, plus any upgrades installed in HQ\'s root.', mtg:'Like a Thoughtseize that picks at random, and you get to steal it if it\'s an agenda.'},
+  RD:{name:'R&D', what:'the Corp\'s deck', access:'Access the <b>top card of R&amp;D</b>, plus any upgrades in R&amp;D\'s root. If you access several cards, go in order from the top. Cards you don\'t steal or trash go back in the same order.', mtg:'Like Fact or Fiction where you take the agendas. With extra-access cards ("R&D lock") this becomes a dig through their library.'},
+  AR:{name:'Archives', what:'the Corp\'s discard pile', access:'<b>Turn every face-down card in Archives face-up</b> and access <b>all</b> of them, plus upgrades in the root. Agendas the Corp discarded can still be stolen.', mtg:'Like looking through their graveyard, which in this game is mostly face-down. Discarding an agenda doesn\'t make it safe.'},
+  RE:{name:'Remote', what:'a remote server', access:'Access <b>every card in the server\'s root</b>: its agenda or asset plus any upgrades, whether they\'re rezzed or not.', mtg:'Flipping their Morph face-up to see what it is. It could be an agenda, or it could be a trap.'}
+};
+let R = {step:'setup', server:'RE', ice:1, pos:0};
+
+const RUN_MTG = {
+  initiation:'Declaring attackers. You pick the "player" (server) you\'re attacking.',
+  approach:'This is the Corp\'s "declare blockers" moment. A face-down blocker gets flipped up if the Corp pays for it. If they don\'t, it can\'t block and you walk past it.',
+  encounter:'The block. Subroutines are like "whenever this blocks" triggers that resolve top to bottom. Icebreakers pump strength like firebreathing (pay 1: +1/+0) and pay to cancel those triggers one at a time.',
+  movement:'You got past this blocker. You can retreat from combat now (jack out) or keep going.',
+  success:'Combat damage to the player, except you look at their cards instead.',
+  end:'End of combat.'
+};
+
+function lane(){
+  if(R.ice===0 && R.step==='setup') return '';
+  let h = `<div class="lane"><div class="node ${R.step==='initiation'?'here':''}"><span>🕶️ Runner</span><span>start</span></div>`;
+  for(let i=0;i<R.ice;i++){
+    const here = (R.step==='approach'||R.step==='encounter'||R.step==='movement') && R.pos===i;
+    const passed = (R.pos>i) || ((R.step==='movement') && R.pos===i) || R.step==='success';
+    h += `<div class="arrow">▼</div><div class="node ice ${here?'here':''} ${passed&&!here?'passed':''}"><span>🧊 Ice #${i+1}${i===0?' (outermost)':''}${i===R.ice-1?' (innermost)':''}</span><span>${here?R.step:''}</span></div>`;
+  }
+  h += `<div class="arrow">▼</div><div class="node server ${R.step==='success'?'here':''}"><span>🏢 ${SERVERS[R.server].name}</span><span>${SERVERS[R.server].what}</span></div></div>`;
+  return h;
+}
+
+function renderRun(){
+  const c = $('#runCard'), sv = SERVERS[R.server];
+  let h='';
+  const mtg = k=>`<div class="mtg"><b>MTG brain:</b> ${RUN_MTG[k]}</div>`;
+  switch(R.step){
+    case 'setup':
+      h = `<div class="stepname">Set up the run</div>
+        <p><b>Which server?</b></p>
+        <div class="seg">${Object.entries(SERVERS).map(([k,v])=>`<button data-sv="${k}" class="${R.server===k?'on':''}">${v.name}</button>`).join('')}</div>
+        <p style="margin-top:12px"><b>How many ice protect it?</b> (rezzed or not)</p>
+        <div class="counter"><button data-ice="-1">−</button><span class="val">${R.ice}</span><button data-ice="1">+</button></div>
+        <button class="primary runner" style="width:100%;margin-top:14px" data-go="initiation">⚡ Start run</button>`;
+      break;
+    case 'initiation':
+      h = `<div class="stepname">Phase 1 · Initiation</div>${lane()}
+        <ul><li>Spend <b>1 click</b> (or use the event or ability that started the run).</li>
+        <li>Announce the server: <b>${sv.name}</b>.</li>
+        <li>If the Corp has <b>bad publicity</b>, gain 1 temporary credit per point. You can only spend these during this run.</li>
+        <li>"When a run begins" abilities trigger.</li></ul>
+        ${mtg('initiation')}
+        <div class="btn-row"><button class="primary runner" data-go="${R.ice?'approach':'movement-server'}">${R.ice?'Approach outermost ice →':'No ice → straight to the server →'}</button></div>`;
+      break;
+    case 'approach':
+      h = `<div class="stepname">Phase 2 · Approach ice #${R.pos+1}</div>${lane()}
+        <ul><li>The Runner approaches this piece of ice.</li>
+        <li><b class="corp-c">The Corp may rez it now</b> by paying its rez cost. This is the <b>only</b> normal time ice can be rezzed.</li>
+        <li>If it ends up rezzed, the Runner <b>encounters</b> it. If it stays face-down, the Runner just passes it.</li></ul>
+        ${mtg('approach')}
+        <div class="btn-row">
+          <button class="primary corp" data-go="encounter">Ice is rezzed → Encounter</button>
+          <button data-go="movement">Left unrezzed → Pass it</button>
+        </div>`;
+      break;
+    case 'encounter':
+      h = `<div class="stepname">Phase 3 · Encounter ice #${R.pos+1}</div>${lane()}
+        <ul>
+          <li>The Runner may use <b>icebreakers</b> to break subroutines (<span style="font-family:var(--mono)">↳</span>).</li>
+          <li>A breaker has to match the ice type: <b>Fracter → Barrier</b>, <b>Decoder → Code Gate</b>, <b>Killer → Sentry</b>. <b>AI</b> breakers can break any type.</li>
+          <li>The breaker's <b>strength has to be equal to or higher than</b> the ice's strength. Pay credits to pump it.</li>
+          <li>Once the Runner is done breaking, <b class="corp-c">each unbroken subroutine fires, from top to bottom</b>. "End the run" ends it right there.</li>
+        </ul>
+        ${mtg('encounter')}
+        <div class="btn-row">
+          <button class="bad" data-go="end-fail">A subroutine ended the run</button>
+          <button class="primary runner" data-go="movement">Got through → Pass ice</button>
+        </div>`;
+      break;
+    case 'movement': {
+      const last = R.pos>=R.ice-1;
+      h = `<div class="stepname">Phase 4 · Movement</div>${lane()}
+        <ul>
+          <li>The Runner <b>passes</b> ice #${R.pos+1}.</li>
+          <li>The <b class="runner-c">Runner may jack out</b> now, which ends the run as unsuccessful but safely.</li>
+          <li>If not, the Runner moves ${last?'<b>up to the server</b>':'to <b>the next ice inward</b>'}.</li>
+          <li>The <b class="corp-c">Corp may rez non-ice cards</b> (assets, upgrades) and use paid abilities.</li>
+        </ul>
+        ${mtg('movement')}
+        <div class="btn-row">
+          <button data-go="end-jack">Jack out</button>
+          <button class="primary runner" data-go="${last?'success':'next'}">${last?'Reach the server → Success':'Approach ice #'+(R.pos+2)+' →'}</button>
+        </div>`;
+      break; }
+    case 'movement-server':
+      h = `<div class="stepname">Phase 4 · Movement</div>${lane()}
+        <ul><li>There's no ice to get past, so the Runner moves straight to the server.</li>
+        <li>The Runner may jack out. The Corp may rez non-ice cards.</li></ul>
+        ${mtg('movement')}
+        <div class="btn-row"><button data-go="end-jack">Jack out</button><button class="primary runner" data-go="success">Success →</button></div>`;
+      break;
+    case 'success':
+      h = `<div class="stepname">Phase 5 · Success: access cards</div>${lane()}
+        <p>The run is <b>successful</b>, so "when a run is successful" abilities trigger. Then the Runner <b>accesses</b> cards:</p>
+        <div class="card" style="background:var(--panel2);margin:8px 0">${sv.access}</div>
+        <div class="mtg"><b>MTG brain:</b> ${sv.mtg}</div>
+        <h3>For each card you access</h3>
+        <table>
+          <tr><td><b>Agenda</b></td><td><b>Steal it</b>, unless something stops you. It goes to your score area for its points. Stealing isn't optional unless a card says so.</td></tr>
+          <tr><td><b>Has a trash cost</b> <span class="muted">(asset, upgrade…)</span></td><td>You may <b>pay the trash cost</b> to trash it, which denies the Corp that card.</td></tr>
+          <tr><td><b>Ambush / trap</b></td><td>Its "when accessed" effect fires, <b>even if the card is unrezzed</b>. Often it's damage or tags.</td></tr>
+          <tr><td><b>Anything else</b></td><td>Look at it and leave it where it was. Accessing a card doesn't reveal it to the table unless you steal it.</td></tr>
+        </table>
+        ${mtg('success')}
+        <div class="btn-row"><button class="primary runner" data-go="end-success">Done accessing → Run ends</button></div>`;
+      break;
+    default: {
+      const kind = R.step.split('-')[1];
+      const msg = {fail:'The run was <b>ended by the Corp</b>, so it\'s <b>unsuccessful</b>.', jack:'You <b>jacked out</b>, so the run is <b>unsuccessful</b> (but you\'re safe).', success:'The run was <b>successful</b>.'}[kind];
+      h = `<div class="stepname">Phase 6 · Run ends</div>
+        <p>${msg}</p>
+        <ul><li>Any unspent bad-publicity credits go away.</li><li>"When a run ends" abilities trigger.</li><li>Back to the Runner's action phase.</li></ul>
+        ${mtg('end')}
+        <div class="btn-row">
+          <button data-go="setup">⚡ Another run</button>
+          <button class="primary runner" data-backturn>← Back to Runner turn</button>
+        </div>`;
+    }
+  }
+  c.innerHTML = h;
+}
+
+$('#runCard').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.sv){ R.server=b.dataset.sv; }
+  else if(b.dataset.ice){ R.ice = Math.max(0, Math.min(8, R.ice + +b.dataset.ice)); }
+  else if(b.hasAttribute('data-backturn')){ showTab('runner'); return; }
+  else if(b.dataset.go){
+    const g = b.dataset.go;
+    if(g==='initiation'){ R.pos=0; R.step='initiation'; }
+    else if(g==='next'){ R.pos++; R.step='approach'; }
+    else R.step = g;
+  }
+  renderRun();
+  $('#runCard').scrollIntoView({behavior:'smooth',block:'start'});
+});
+
+/* ---------------- glossary ---------------- */
+const G = [
+  // core
+  ['Click','both','core','One action. The Corp gets 3 per turn and the Runner gets 4. Drawing, gaining credits, installing and running all cost clicks.','Imagine every sorcery-speed thing you do, including tapping lands and drawing, costs one of a fixed number of actions each turn.'],
+  ['Credit (¢)','both','core','The game\'s currency. Unspent credits stay in your pool between turns.','Mana that never drains, like a pile of Treasure tokens.'],
+  ['Recurring credit (⟳)','both','core','Credits on a card that refill each turn and can only be spent on certain things.','A land that only makes mana for one kind of spell, like Powerstone mana.'],
+  ['Install','both','core','Put a card onto the table. The Corp installs face-down and the Runner installs face-up.','Casting a permanent. For the Corp, it\'s casting a Morph face-down.'],
+  ['Rez / Derez','corp','core','Rez: pay a Corp card\'s rez cost to turn it face-up and active. Derez: turn it face-down again.','Unmorphing at instant speed by paying its cost. Derez is flipping it back face-down.'],
+  ['Trash','both','core','Put a card in its owner\'s discard pile (Archives or Heap).','Destroy or sacrifice.'],
+  ['Unique (♦)','both','core','You can only have one copy of a unique card active at a time.','The Legend rule.'],
+  ['Identity','both','core','Your character card. It stays in play all game, sets your faction and influence limit, and often has an ability.','Your Commander, except it\'s always on the battlefield.'],
+  ['Faction / Influence','both','core','Cards outside your faction cost influence (shown as pips). Your Identity sets how much influence your deck can spend.','Colors and splashing, with a fixed budget for how much you can splash.'],
+  ['Paid ability window','both','core','A moment when both players may use paid abilities and the Corp may rez cards. These happen between actions and during runs.','Priority. This is when you get to do things at instant speed.'],
+  // zones
+  ['HQ','corp','zones','The Corp\'s hand. It\'s also a server the Runner can attack.','Hand, except opponents can attack it to steal cards.'],
+  ['R&D','corp','zones','The Corp\'s deck, and also a server. If the Corp has to draw from an empty R&D, it loses.','Library. Attacking it is like milling them and stealing the agendas you find.'],
+  ['Archives','corp','zones','The Corp\'s discard pile, and also a server. Cards discarded from HQ go in face-down.','Graveyard, but face-down and still attackable.'],
+  ['Grip / Stack / Heap','runner','zones','The Runner\'s hand, deck and discard pile.','Hand, library and graveyard. Your Grip also works as your life total.'],
+  ['Rig','runner','zones','Everything the Runner has installed.','Your battlefield.'],
+  ['Score area','both','zones','Where scored or stolen agendas go. Their points count toward 7.','A poison counter tracker that goes to 7, except you\'re counting toward your own win.'],
+  ['Server','corp','zones','A place the Runner can attack. HQ, R&D and Archives are the <b>central</b> servers. <b>Remote</b> servers are ones the Corp builds.','Like the Corp is several players, and the Runner picks which one to attack each time.'],
+  ['Root','corp','zones','The inside of a server, where its agenda, asset or upgrades sit. Ice is in front of the server, not in the root.','The player themselves, as opposed to the blockers in front of them.'],
+  // corp cards
+  ['Agenda','corp','cards','The Corp\'s win condition. Install it, advance it to its requirement, then score it for points. If the Runner accesses it, they steal it.','A Saga that wins you the game, which your opponent can steal if they reach it first.'],
+  ['Advance / Advancement counter','corp','cards','1 click + 1 credit adds one counter. Once an agenda has enough counters, the Corp can score it.','Adding lore counters to a Saga.'],
+  ['Asset','corp','cards','A Corp card installed in a remote server\'s root, usually for economy or tricks.','An enchantment or artifact that generates value, often a money engine.'],
+  ['Upgrade','corp','cards','A Corp card installed in any server\'s root that boosts or defends that server.','An aura on one of your "players" (servers).'],
+  ['Operation','corp','cards','A one-shot Corp card.','A sorcery.'],
+  ['Ice','corp','cards','Defensive cards installed in front of a server. The Runner has to get past them during a run. Their abilities are called subroutines.','Blockers that sit in front of a specific player and block every attack, in order.'],
+  ['Subroutine (↳)','corp','cards','A line of text on ice that fires if the Runner doesn\'t break it, e.g. "End the run" or "Do 1 net damage".','"Whenever this blocks" triggers that resolve one by one, top to bottom.'],
+  ['Barrier / Code Gate / Sentry','corp','cards','The three main ice types. Each one is broken by a different kind of icebreaker.','Creature types that matter: you need the right kind of removal for each type.'],
+  ['Ambush / Trap','corp','cards','A card whose effect fires when it\'s accessed, even if it\'s unrezzed.','A face-down Morph that hurts you when you flip it.'],
+  ['Bad publicity','corp','cards','Each point gives the Runner 1 temporary credit at the start of every run.','Your opponent gets extra mana every time they attack.'],
+  // runner cards
+  ['Program','runner','cards','Installed software. Each program uses MU (memory).','Creatures, with a hard cap on how many you can have.'],
+  ['Memory units (MU)','runner','cards','The Runner starts with 4. The programs you have installed can\'t use more MU than you have.','A cap on your creatures, sort of like a reverse devotion count.'],
+  ['Icebreaker','runner','cards','A program that breaks subroutines. It has to match the ice type and have at least the ice\'s strength. Pump strength with credits.','Firebreathing creatures (pay 1: +1/+0) that also pay to cancel a blocker\'s triggers.'],
+  ['Fracter / Decoder / Killer / AI','runner','cards','Icebreaker types: Fracter breaks Barriers, Decoder breaks Code Gates, Killer breaks Sentries, and AI breaks any type (usually less efficiently).','Removal tuned for one creature type, versus a less efficient catch-all.'],
+  ['Strength','both','cards','A breaker\'s strength has to be equal to or higher than the ice\'s strength before it can break subroutines on that ice.','Comparing power to toughness.'],
+  ['Hardware','runner','cards','Gear installed in the rig. Many give MU, link or credits.','Artifacts and equipment.'],
+  ['Resource','runner','cards','Contacts, jobs and connections in the rig. While the Runner is tagged, the Corp can trash them.','Enchantments that lose hexproof while you\'re tagged.'],
+  ['Event','runner','cards','A one-shot Runner card.','A sorcery.'],
+  ['Virus','runner','cards','Programs that put virus counters on things. The Corp can spend 3 clicks to purge all of them.','Counter-based value that dies to one specific board wipe.'],
+  // run
+  ['Run','runner','run','An attack on one server: initiation, approach and encounter each ice, movement, success, then the run ends.','Attacking a single player with one creature that has to get past every blocker in sequence.'],
+  ['Approach','runner','run','The moment you reach a piece of ice. This is the Corp\'s chance to rez it.','The moment where the Corp decides whether to flip a face-down blocker.'],
+  ['Encounter','runner','run','Facing rezzed ice. Break subroutines or take their effects.','Being blocked.'],
+  ['Pass','runner','run','You got past a piece of ice.','The blocker is out of the way.'],
+  ['Jack out','runner','run','Choose to end your own run early, during the movement phase. The run is unsuccessful.','Pulling your creature out of combat. Magic doesn\'t have this.'],
+  ['Access','runner','run','The reward for a successful run: look at cards, steal agendas, and pay to trash other cards if you want.','Combat damage to the player, except you look at their cards instead.'],
+  ['Steal','runner','run','Taking an accessed agenda into your score area.','Stealing their win condition and adding it to your own progress.'],
+  ['Successful / Unsuccessful run','runner','run','A run is successful if it reaches the success phase. Some cards care about which one it was.','"Whenever this deals combat damage to a player"-style triggers.'],
+  // damage etc
+  ['Net / Meat damage','runner','damage','For each point, the Runner discards 1 random card from their grip. If they have to discard more cards than they have, they\'re flatlined.','Random discard. Your hand is your life total.'],
+  ['Core damage (Brain damage)','runner','damage','Random discard like other damage, plus <b>permanently −1 maximum hand size</b>.','Losing life and having your max life permanently lowered at the same time.'],
+  ['Flatline','runner','damage','The Runner loses because of damage (or a maximum hand size below 0).','Dying with 0 life.'],
+  ['Tag','runner','damage','A marker on the Runner. While tagged, the Corp can trash resources (1 click + 2¢), and many Corp cards punish tagged Runners. Remove one with 1 click + 2¢.','A curse that strips the hexproof off your resources and enables the opponent\'s punish cards.'],
+  ['Trace [X]','both','damage','A bidding contest. The Corp\'s trace strength is X plus credits it spends, and the Runner\'s link strength is their link plus credits they spend. If the trace is higher, it succeeds.','A secret mana auction, like Clash but with money.'],
+  ['Link','runner','damage','The Runner\'s base defense against traces, usually from hardware or the Identity.','A built-in head start in the bidding war.'],
+  ['Expose','runner','damage','Look at an installed face-down Corp card without accessing it.','Peeking at a Morph without flipping it.'],
+  ['Purge','corp','damage','Corp action: spend 3 clicks to remove every virus counter.','A sweeper that only kills counters, and costs your whole turn.'],
+];
+const CATS = [['all','All'],['core','Core'],['zones','Zones'],['cards','Card types'],['run','Running'],['damage','Damage & tags']];
+let gcat='all';
+function renderGloss(){
+  const q = $('#q').value.trim().toLowerCase();
+  $('#chips').innerHTML = CATS.map(([k,v])=>`<button data-cat="${k}" class="${gcat===k?'on':''}">${v}</button>`).join('');
+  const list = G.filter(g=> (gcat==='all'||g[2]===gcat) && (!q || (g[0]+' '+g[3]+' '+g[4]).toLowerCase().includes(q)));
+  $('#glossary').innerHTML = list.length ? list.map((g,i)=>`
+    <div class="action term ${q?'open':''}">
+      <div class="head"><span class="tag ${g[1]}">${g[1]}</span><span class="name">${g[0]}<small>≈ ${g[4].split(/[.,:]/)[0]}</small></span><span class="chev">›</span></div>
+      <div class="body"><div>${g[3]}</div><div class="mtg"><b>MTG brain:</b> ${g[4]}</div></div>
+    </div>`).join('') : '<p class="muted">Nothing matches. Try a shorter word.</p>';
+}
+$('#q').addEventListener('input', renderGloss);
+$('#chips').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; gcat=b.dataset.cat; renderGloss(); });
+$('#glossary').addEventListener('click', e=>{ const h=e.target.closest('.head'); if(h) h.parentElement.classList.toggle('open'); });
+
+/* ---------------- score ---------------- */
+function renderScore(){
+  ['corp','runner'].forEach(s=>{
+    $('#sc-'+s).textContent = S.score[s];
+    $('#bar-'+s).style.width = Math.min(100, S.score[s]/7*100)+'%';
+  });
+}
+$$('[data-score]').forEach(b=>b.addEventListener('click',()=>{
+  const s=b.dataset.score; S.score[s]=Math.max(0,S.score[s]+ +b.dataset.d); save(); renderScore();
+  if(S.score[s]>=7) toast(`${s==='corp'?'Corp':'Runner'} reaches 7 points and wins! 🎉`);
+}));
+
+/* ---------------- tabs ---------------- */
+function showTab(t){
+  S.tab=t; save();
+  $$('section.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+t));
+  $$('nav.bottom button').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
+  window.scrollTo(0,0);
+}
+$$('nav.bottom button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+/* ---------------- misc ---------------- */
+let lock=null;
+$('#wake').addEventListener('click', async ()=>{
+  try{
+    if(lock){ await lock.release(); lock=null; $('#wake').textContent='☀️ Keep screen awake'; $('#wakeMsg').textContent=''; return; }
+    lock = await navigator.wakeLock.request('screen');
+    $('#wake').textContent='☀️ Screen stays awake (tap to stop)'; $('#wakeMsg').textContent='The screen stays on while this page is open.';
+    lock.addEventListener('release',()=>{ lock=null; $('#wake').textContent='☀️ Keep screen awake'; });
+  }catch(e){ $('#wakeMsg').textContent='Your browser blocked this, probably because the page was opened as a local file. Turn up auto-lock in your phone settings instead, or open the page from a web link.'; }
+});
+document.addEventListener('visibilitychange', async ()=>{ if(lock===null && $('#wake').textContent.includes('stays')){ try{ lock=await navigator.wakeLock.request('screen'); }catch(e){} } });
+$('#resetAll').addEventListener('click',()=>{
+  S = JSON.parse(JSON.stringify(DEFAULT)); save(); R={step:'setup',server:'RE',ice:1,pos:0};
+  renderTurn('corp'); renderTurn('runner'); renderRun(); renderScore(); showTab('setup'); toast('Reset: 5 credits each, score 0–0');
+});
+
+/* ---------------- boot ---------------- */
+bindTurn('corp'); bindTurn('runner');
+renderTurn('corp'); renderTurn('runner'); renderRun(); renderGloss(); renderScore();
+showTab(S.tab||'setup');
+</script>
+</body>
+</html>
